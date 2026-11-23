@@ -100,6 +100,9 @@ export default function WatchScreen() {
 
   const player = useVideoPlayer(videoSource ?? null, (p) => {
     p.loop = true;
+    // Android defaults this to false: without it the long-press 2× boost
+    // raises the pitch along with the speed (iOS and web default to true).
+    p.preservesPitch = true;
     // Feed the custom control bar's progress updates (auto-hides when nothing
     // listens).
     p.timeUpdateEventInterval = 0.25;
