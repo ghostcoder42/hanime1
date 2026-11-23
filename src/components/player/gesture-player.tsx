@@ -20,6 +20,7 @@ import { PlayerBottomBar, PlayerTopBar } from './player-control-bars';
 import { PlayerHud } from './player-hud';
 import { HUD_NONE, HUD_SEEK, HUD_SPEED, clamp, formatTime } from './player-shared';
 import { usePlayerGestures } from './use-player-gestures';
+import { useWindowBrightness } from './use-window-brightness';
 
 export interface GesturePlayerProps {
   player: VideoPlayer;
@@ -306,26 +307,7 @@ export function GesturePlayer({
     sv.volumeSV.value = volume;
   }, [volume, sv]);
 
-  // Snapshot the pre-gesture window brightness once so it can be restored
-  // when leaving the screen.
-  const brightnessSnapshotRef = useRef<number | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    Brightness.getBrightnessAsync()
-      .then((b) => {
-        if (!cancelled) {
-          sv.brightnessSV.value = clamp(b, 0.02, 1);
-          brightnessSnapshotRef.current = b;
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      if (brightnessTouchedRef.current && brightnessSnapshotRef.current !== null) {
-        Brightness.setBrightnessAsync(brightnessSnapshotRef.current).catch(() => {});
-      }
-    };
-  }, [sv]);
+  useWindowBrightness(sv.brightnessSV, brightnessTouchedRef);
 
   const onLayout = useCallback(
     (e: LayoutChangeEvent) => {
