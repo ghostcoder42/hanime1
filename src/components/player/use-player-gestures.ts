@@ -20,6 +20,7 @@ import { type SharedValue, runOnJS, useSharedValue } from 'react-native-reanimat
 /** Whatever the legacy GestureDetector accepts (plain or composed gestures). */
 export type AnyGesture = LegacyComposedGesture | GestureType;
 import { useMemo } from 'react';
+import { useSliderGesture } from './use-slider-gesture';
 import {
   AXIS_H,
   AXIS_NONE,
@@ -358,51 +359,7 @@ export function usePlayerGestures(cb: PlayerGestureCallbacks): {
     [twoFingerTapGesture, doubleTapGesture, singleTapGesture, panGesture, longPressGesture]
   );
 
-  // Slider: touching the track jumps there, dragging scrubs (with the same
-  // live follow as the video-area drag), release commits the exact target.
-  const slider = useMemo(
-    () =>
-      Gesture.Pan()
-        .minDistance(0)
-        .onBegin((e) => {
-          'worklet';
-          const frac = clamp(e.x / Math.max(sv.trackWSV.value, 1), 0, 1);
-          sv.sliderSV.value = frac;
-          sv.lastSliderSeekSV.value = -1;
-          const now = Date.now();
-          sv.textMsSV.value = now;
-          sv.seekMsSV.value = now;
-          const dur0 = sv.durationSV.value;
-          if (dur0 > 0) runOnJS(cb.jsScrubMove)(frac * dur0, dur0);
-        })
-        .onUpdate((e) => {
-          'worklet';
-          const frac = clamp(e.x / Math.max(sv.trackWSV.value, 1), 0, 1);
-          sv.sliderSV.value = frac;
-          const dur = sv.durationSV.value;
-          if (dur <= 0) return;
-          const t = frac * dur;
-          const now = Date.now();
-          if (now - sv.textMsSV.value >= 40) {
-            // 25Hz display
-            sv.textMsSV.value = now;
-            runOnJS(cb.jsScrubMove)(t, dur);
-          }
-          if (
-            sv.lastSliderSeekSV.value < 0 ||
-            (now - sv.seekMsSV.value >= 250 && Math.abs(t - sv.lastSliderSeekSV.value) >= 0.5)
-          ) {
-            sv.lastSliderSeekSV.value = t;
-            sv.seekMsSV.value = now;
-            runOnJS(cb.jsSeekTo)(t);
-          }
-        })
-        .onFinalize(() => {
-          'worklet';
-          runOnJS(cb.jsCommitScrub)(sv.sliderSV.value);
-        }),
-    [cb, sv]
-  );
+  const slider = useSliderGesture(cb, sv);
 
   return { composed, slider, sv };
 }

@@ -2,6 +2,7 @@ import { useVideoDetail } from '@/api/video-queries';
 import { ScreenErrorBoundary } from '@/components/error-boundary';
 import { GesturePlayer } from '@/components/player/gesture-player';
 import { SafeAreaView } from '@/components/safe-area-view';
+import { useWatchLayout } from '@/components/watch/use-watch-layout';
 import { VideoMeta } from '@/components/watch/video-meta';
 import { toOfflineDetail } from '@/lib/download/offline-detail';
 import {
@@ -16,15 +17,9 @@ import { useDownloadedStore, useHistoryStore } from '@/lib/stores';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
+import Animated from 'react-native-reanimated';
 
 export { ScreenErrorBoundary as ErrorBoundary };
 
@@ -127,11 +122,10 @@ export default function WatchScreen() {
     onExitFullscreen: () => setFullscreen(false),
   });
 
-  // Player pinned to the top (YouTube-style), rendered LAST to paint above
-  // the scroll content. Fullscreen toggling is a style change only — the
-  // player instance (and playback) survives.
-  const { width: windowWidth } = useWindowDimensions();
-  const inlineHeight = Math.round((windowWidth * 9) / 16);
+  // The page scrolls as one and carries the player along (see
+  // use-watch-layout). Fullscreen is a style change only, so the player
+  // instance (and playback) survives.
+  const layout = useWatchLayout(fullscreen);
 
   // Only gate on loading when there is nothing local to show — a downloaded
   // video must never sit behind a spinner while its metadata refreshes.
@@ -161,54 +155,49 @@ export default function WatchScreen() {
   }
 
   return (
-    <View className="flex-1 bg-background">
-      {!fullscreen && <View style={{ height: inlineHeight }} className="w-full bg-black" />}
+    <View className="flex-1 bg-background" onLayout={layout.onLayout}>
       <SafeAreaView className="flex-1" edges={['bottom']}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        {/* The whole page, the video's slot included. */}
+        <Animated.ScrollView
+          onScroll={layout.onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingTop: layout.videoHeight, paddingBottom: 32 }}
+        >
           <VideoMeta
             detail={data}
             resolution={resolution}
             onSelectResolution={setSelectedResolution}
             downloadState={downloadState}
           />
-        </ScrollView>
+        </Animated.ScrollView>
       </SafeAreaView>
 
-      {/* Player surface — one instance, inline or fullscreen styling */}
-      {videoSource ? (
-        <GesturePlayer
-          player={player}
-          fullscreen={fullscreen}
-          onToggleFullscreen={setFullscreen}
-          title={data.title}
-          style={
-            fullscreen
-              ? [{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, { zIndex: 100 }]
-              : {
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: inlineHeight,
-                  zIndex: 10,
-                }
-          }
-        />
-      ) : (
-        <View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: inlineHeight,
-            zIndex: 10,
-          }}
-          className="items-center justify-center bg-black"
-        >
-          <Text className="text-white/70">No stream source</Text>
+      {/* Player band, painted above the page and shifted along with its
+          scroll: the video scrolls away with the content, while a drag on it
+          is still always a player gesture. box-none: the band is opaque (it
+          hides the page passing behind the margins) but only the video may
+          take touches — the margins belong to the page. */}
+      <Animated.View
+        pointerEvents="box-none"
+        className={fullscreen ? 'absolute inset-0' : 'absolute left-0 right-0 top-0'}
+        style={fullscreen ? undefined : layout.bandStyle}
+      >
+        <View pointerEvents="box-none" className="h-full w-full items-center bg-background">
+          {videoSource ? (
+            <GesturePlayer
+              player={player}
+              fullscreen={fullscreen}
+              onToggleFullscreen={setFullscreen}
+              title={data.title}
+              style={layout.playerStyle}
+            />
+          ) : (
+            <View style={layout.playerStyle} className="items-center justify-center bg-black">
+              <Text className="text-white/70">No stream source</Text>
+            </View>
+          )}
         </View>
-      )}
+      </Animated.View>
     </View>
   );
 }

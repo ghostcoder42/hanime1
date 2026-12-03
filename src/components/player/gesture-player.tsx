@@ -2,24 +2,35 @@
  * Gesture-driven player surface (YouTube/bilibili-style) replacing
  * expo-video's native controls. Orchestrator only — gestures, HUD and
  * control bars live in sibling modules. The parent renders it absolute
- * (inline 16:9 band or fullscreen overlay); switching is a style change so
- * the native player is never recreated.
+ * (the inline band, which rides with the page scroll, or the fullscreen
+ * overlay); switching is a style change so the native player is never
+ * recreated.
+ *
+ * Every touch on it is a player gesture — a vertical drag is volume or
+ * brightness, never a page scroll. The watch screen therefore always keeps
+ * room of its own for the page (see use-watch-layout).
  */
 import { StyledVideoView } from '@/components/native-styled';
 import { haptic } from '@/lib/haptics';
 import { useEvent } from 'expo';
 import * as Brightness from 'expo-brightness';
-import type { VideoPlayer } from 'expo-video';
+import type { SurfaceType, VideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
-import { View } from 'react-native';
-import { GestureDetector } from 'react-native-gesture-handler';
+import { Platform, View } from 'react-native';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerBottomBar, PlayerTopBar } from './player-control-bars';
 import { PlayerHud } from './player-hud';
+import { PlayerTouchSurface } from './player-touch-surface';
 import { HUD_NONE, HUD_SEEK, HUD_SPEED, clamp, formatTime } from './player-shared';
 import { usePlayerGestures } from './use-player-gestures';
+import { useWindowBrightness } from './use-window-brightness';
+
+// The inline band rides on a transform (see use-watch-layout). Android's
+// default SurfaceView punches a hole in the window that doesn't follow one;
+// a TextureView is an ordinary view and does.
+const SURFACE_TYPE: SurfaceType | undefined = Platform.OS === 'android' ? 'textureView' : undefined;
 
 export interface GesturePlayerProps {
   player: VideoPlayer;
@@ -306,26 +317,7 @@ export function GesturePlayer({
     sv.volumeSV.value = volume;
   }, [volume, sv]);
 
-  // Snapshot the pre-gesture window brightness once so it can be restored
-  // when leaving the screen.
-  const brightnessSnapshotRef = useRef<number | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    Brightness.getBrightnessAsync()
-      .then((b) => {
-        if (!cancelled) {
-          sv.brightnessSV.value = clamp(b, 0.02, 1);
-          brightnessSnapshotRef.current = b;
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      if (brightnessTouchedRef.current && brightnessSnapshotRef.current !== null) {
-        Brightness.setBrightnessAsync(brightnessSnapshotRef.current).catch(() => {});
-      }
-    };
-  }, [sv]);
+  useWindowBrightness(sv.brightnessSV, brightnessTouchedRef);
 
   const onLayout = useCallback(
     (e: LayoutChangeEvent) => {
@@ -346,17 +338,18 @@ export function GesturePlayer({
 
   return (
     <View style={style} className="bg-black">
-      <StyledVideoView
-        player={player}
-        contentFit="contain"
-        nativeControls={false}
-        className="h-full w-full"
-      />
+      {/* None: expo-video's Android view swallows touches itself. */}
+      <View pointerEvents="none" className="h-full w-full">
+        <StyledVideoView
+          player={player}
+          contentFit="contain"
+          nativeControls={false}
+          surfaceType={SURFACE_TYPE}
+          className="h-full w-full"
+        />
+      </View>
 
-      {/* Gesture surface */}
-      <GestureDetector gesture={composed}>
-        <View className="absolute inset-0" collapsable={false} onLayout={onLayout} />
-      </GestureDetector>
+      <PlayerTouchSurface gesture={composed} onLayout={onLayout} />
 
       <PlayerHud
         hudMode={hudMode}
