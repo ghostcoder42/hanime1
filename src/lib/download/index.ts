@@ -189,6 +189,13 @@ export async function renameStagedToReadable(
  */
 export async function reconcileDownloads(excludeIds: Set<string> = new Set()): Promise<string[]> {
   const map = readMap();
+  // Finished app-space files are named after their title, not their id: an
+  // entry owns the file its `uri` points at.
+  const owned = new Set(
+    Object.values(map)
+      .map((meta) => meta.uri.split('/').pop())
+      .filter((name): name is string => Boolean(name))
+  );
   const removed: string[] = [];
   let dirInfo: FileSystem.FileInfo;
   try {
@@ -208,7 +215,7 @@ export async function reconcileDownloads(excludeIds: Set<string> = new Set()): P
   for (const name of entries) {
     if (!name.endsWith('.mp4')) continue;
     const videoId = name.slice(0, -'.mp4'.length);
-    if (!(videoId in map) && !excludeIds.has(videoId)) {
+    if (!owned.has(name) && !(videoId in map) && !excludeIds.has(videoId)) {
       try {
         await FileSystem.deleteAsync(`${DOWNLOAD_DIR}${name}`, { idempotent: true });
         removed.push(videoId);
