@@ -58,11 +58,18 @@
     "downloading": "下載中… {{progress}}%",
     "downloaded": "已下載",
     "tags": "標籤",
+    "episodes": "劇集",
+    "episodeCount": "共 {{count}} 集",
+    "episodeNumber": "第 {{n}} 集",
+    "currentEpisode": "正在觀看",
     "videoRemoved": "此影片已從網站移除",
     "play": "播放",
     "quality": "畫質",
     "uploaded": "上架",
     "views": "次觀看"
+  },
+  "series": {
+    "badge": "系列 · {{count}} 集"
   },
   "settings": {
     "title": "設定",

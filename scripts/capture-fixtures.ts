@@ -35,8 +35,18 @@ console.log('first id:', id);
 const detailHtml = await get(`/watch?v=${id}`);
 save('video-detail.html', detailHtml);
 
+// The feed's first video usually carries only the uploader list ("社團"), so
+// the series fixture ("清單") needs a video that belongs to a playlist. Search
+// results are newest-first, so the first hit is the series' latest episode.
+const seriesListHtml = await get(`/search?query=${encodeURIComponent('援助交配')}`);
+const seriesId = seriesListHtml.match(/watch\?v=(\d+)/)?.[1];
+if (!seriesId) throw new Error('no series video id found');
+const seriesHtml = await get(`/watch?v=${seriesId}`);
+save('video-detail-series.html', seriesHtml);
+
 // sanity checks
 const cardCount = (listHtml.match(/video-item-container/g) || []).length;
 const sourceCount = (detailHtml.match(/<source\s+src=/g) || []).length;
 console.log('cards:', cardCount, '| <source> tags:', sourceCount);
 console.log('has pagination.next:', /aria-label="pagination\.next"/.test(listHtml));
+console.log('series page has playlist link:', /\/playlist\?list=\d+/.test(seriesHtml));

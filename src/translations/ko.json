@@ -58,11 +58,18 @@
     "downloading": "다운로드 중… {{progress}}%",
     "downloaded": "다운로드 완료",
     "tags": "태그",
+    "episodes": "에피소드",
+    "episodeCount": "{{count}}개 에피소드",
+    "episodeNumber": "{{n}}화",
+    "currentEpisode": "시청 중",
     "videoRemoved": "이 영상은 사이트에서 삭제되었습니다",
     "play": "재생",
     "quality": "화질",
     "uploaded": "업로드",
     "views": "회 시청"
+  },
+  "series": {
+    "badge": "시리즈 · {{count}}화"
   },
   "settings": {
     "title": "설정",

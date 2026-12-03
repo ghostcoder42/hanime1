@@ -1,6 +1,9 @@
+import { appendErrorLog } from '@/lib/logs/error-log';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fetchPage, parseVideoDetail, parseVideoList } from './scraper';
+
+jest.mock('@/lib/logs/error-log', () => ({ appendErrorLog: jest.fn() }));
 
 function fixture(name: string): string {
   return readFileSync(resolve(__dirname, 'fixtures', name), 'utf8');
@@ -140,10 +143,89 @@ describe('parseVideoDetail', () => {
   });
 });
 
+describe('parseVideoDetail — series playlist', () => {
+  // /watch?v=<newest episode of "援助交配"> — the sidebar is a series
+  // playlist ("清單", linked to /playlist?list=…).
+  const CURRENT_ID = '408312';
+  const seriesFixture = fixture('video-detail-series.html');
+  const detail = parseVideoDetail(seriesFixture, CURRENT_ID);
+
+  it('parses the playlist id, name, author and total', () => {
+    expect(detail.series?.id).toMatch(/^\d+$/);
+    expect(detail.series?.name.length).toBeGreaterThan(0);
+    expect(detail.series?.author?.length).toBeGreaterThan(0);
+    expect(detail.series?.total).toBe(detail.series?.episodes.length);
+    // the capture script takes the newest search hit, i.e. the latest episode
+    expect(detail.series?.total).toBeGreaterThan(1);
+  });
+
+  it('lists every episode from first to latest with a sequential position', () => {
+    const episodes = detail.series?.episodes ?? [];
+    expect(episodes.map((e) => e.position)).toEqual(episodes.map((_, i) => i + 1));
+    // the site numbers its episodes in the title: oldest is "… 1", newest "… N"
+    expect(episodes[0].title.trim().endsWith('1')).toBe(true);
+    expect(episodes[episodes.length - 1].title.trim().endsWith(`${episodes.length}`)).toBe(true);
+    expect(episodes[episodes.length - 1].id).toBe(CURRENT_ID);
+  });
+
+  it('parses each episode card (unique id, thumbnail, duration, stats)', () => {
+    const ids = new Set<string>();
+    for (const ep of detail.series?.episodes ?? []) {
+      expect(ep.id).toMatch(/^\d+$/);
+      expect(ids.has(ep.id)).toBe(false);
+      ids.add(ep.id);
+      expect(ep.title.length).toBeGreaterThan(0);
+      expect(ep.thumbnail).toMatch(/^https?:\/\//);
+      expect(ep.duration).toMatch(/^\d+:\d+$/);
+      expect(ep.views).toBeTruthy();
+      expect(ep.uploadedRelative).toBeTruthy();
+    }
+  });
+
+  it('is undefined when the sidebar is the uploader list ("社團")', () => {
+    expect(parseVideoDetail(fixture('video-detail.html'), '407277').series).toBeUndefined();
+  });
+
+  it('is undefined without a playlist block', () => {
+    expect(parseVideoDetail('<html><body>nothing</body></html>', '1').series).toBeUndefined();
+  });
+
+  it('ignores an unrelated playlist link elsewhere on the page', () => {
+    // The 社團 page with a stray playlist link appended at the very bottom —
+    // the header scan must not reach it.
+    const html = fixture('video-detail.html').replace(
+      '</body>',
+      '<a href="https://hanimeone.me/playlist?list=1&amp;sort=latest">x</a></body>'
+    );
+    expect(parseVideoDetail(html, '407277').series).toBeUndefined();
+  });
+
+  it('keeps ids the page did not render as placeholder episodes', () => {
+    // Only a 41-entry window is rendered; `allIds` (duplicated for the mobile
+    // and desktop copies) still lists every id, newest first.
+    const html = seriesFixture.replaceAll('37176];', '37176,111,222];');
+    const series = parseVideoDetail(html, CURRENT_ID).series;
+    expect(series?.total).toBe(14);
+    expect(series?.episodes.slice(0, 3)).toEqual([
+      { id: '222', title: '', thumbnail: '', position: 1 },
+      { id: '111', title: '', thumbnail: '', position: 2 },
+      expect.objectContaining({ id: '37176', position: 3, title: expect.stringContaining('1') }),
+    ]);
+  });
+
+  it('falls back to the rendered entries when allIds is missing', () => {
+    const html = seriesFixture.replace(/let allIds = \[[^\]]*\];/g, '');
+    const series = parseVideoDetail(html, CURRENT_ID).series;
+    expect(series?.total).toBe(detail.series?.total);
+    expect(series?.episodes).toEqual(detail.series?.episodes);
+  });
+});
+
 describe('fetchPage', () => {
   const realFetch = globalThis.fetch;
   afterEach(() => {
     globalThis.fetch = realFetch;
+    jest.clearAllMocks();
   });
 
   it('throws AppNetworkError with kind + status for non-2xx responses', async () => {
@@ -157,5 +239,30 @@ describe('fetchPage', () => {
       kind: 'notFound',
       status: 404,
     });
+  });
+
+  it('records a failure in the in-app error log', async () => {
+    globalThis.fetch = (async () => ({
+      ok: false,
+      status: 500,
+      text: async () => 'boom',
+    })) as unknown as typeof fetch;
+    await expect(fetchPage('/watch?v=1')).rejects.toThrow();
+    expect(appendErrorLog).toHaveBeenCalledTimes(1);
+    expect(appendErrorLog).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'serverError', status: 500 })
+    );
+  });
+
+  it('skips the error log for quiet (background) requests', async () => {
+    globalThis.fetch = (async () => ({
+      ok: false,
+      status: 403,
+      text: async () => '',
+    })) as unknown as typeof fetch;
+    await expect(fetchPage('/watch?v=1', { quiet: true })).rejects.toMatchObject({
+      kind: 'blocked',
+    });
+    expect(appendErrorLog).not.toHaveBeenCalled();
   });
 });

@@ -58,11 +58,18 @@
     "downloading": "ダウンロード中… {{progress}}%",
     "downloaded": "ダウンロード済み",
     "tags": "タグ",
+    "episodes": "エピソード",
+    "episodeCount": "全{{count}}話",
+    "episodeNumber": "第{{n}}話",
+    "currentEpisode": "視聴中",
     "videoRemoved": "この動画はサイトから削除されました",
     "play": "再生",
     "quality": "画質",
     "uploaded": "投稿",
     "views": "回視聴"
+  },
+  "series": {
+    "badge": "シリーズ · 全{{count}}話"
   },
   "settings": {
     "title": "設定",

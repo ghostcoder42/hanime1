@@ -58,11 +58,18 @@
     "downloading": "Downloading… {{progress}}%",
     "downloaded": "Downloaded",
     "tags": "Tags",
+    "episodes": "Episodes",
+    "episodeCount": "{{count}} episodes",
+    "episodeNumber": "EP {{n}}",
+    "currentEpisode": "Now viewing",
     "videoRemoved": "This video has been removed from the site",
     "play": "Play",
     "quality": "Quality",
     "uploaded": "Uploaded",
     "views": "views"
+  },
+  "series": {
+    "badge": "Series · {{count}} eps"
   },
   "settings": {
     "title": "Settings",

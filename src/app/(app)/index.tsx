@@ -9,6 +9,7 @@ import {
   activeFilterCount,
 } from '@/components/search-filter-sheet';
 import { VideoGrid } from '@/components/video-grid';
+import { useSeriesProbe } from '@/lib/hooks';
 import { GENRES, SORTS } from '@/lib/hanime1/types';
 import { useTranslate } from '@/lib/i18n/utils';
 import { networkErrorMessage } from '@/lib/network/errors';
@@ -79,6 +80,8 @@ export default function BrowseScreen() {
   useFocusEffect(useCallback(() => {}, []));
 
   const items = data?.pages.flatMap((p) => p.items) ?? [];
+  // Probing is for search results only — plain browsing is an endless feed.
+  useSeriesProbe(items, debounced.length > 0);
   const activeCount = activeFilterCount(filter);
 
   return (

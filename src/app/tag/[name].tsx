@@ -2,6 +2,7 @@ import { useSearchVideos } from '@/api/video-queries';
 import { ScreenErrorBoundary } from '@/components/error-boundary';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { VideoGrid } from '@/components/video-grid';
+import { useSeriesProbe } from '@/lib/hooks';
 import { useTranslate } from '@/lib/i18n/utils';
 import { networkErrorMessage } from '@/lib/network/errors';
 import { useLocalSearchParams } from 'expo-router';
@@ -31,6 +32,8 @@ export default function TagScreen() {
   } = useSearchVideos({ variables: { tags: searchTags, query } });
 
   const items = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data]);
+  // A `query` tag is a text search; an attribute tag (`tags[]`) is browsing.
+  useSeriesProbe(items, params.type === 'query');
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>

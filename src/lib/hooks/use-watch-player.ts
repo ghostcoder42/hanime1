@@ -13,6 +13,9 @@ import { useCallback, useEffect, useRef } from 'react';
  *    native prepare and can be dropped — the video then sits paused forever
  *    (reproduced on Android 8.1)
  *  - a manual pause (while focused) must win over autoplay retries
+ *  - a source swapped in place (episode / resolution switch) autoplays like a
+ *    fresh open: the previous source's pause and the loading gap between them
+ *    don't count as a user pause
  *  - a screen stacked under another one must never start playing — its
  *    blur-time pause() ran before the stream source landed and was a no-op,
  *    so a late autoplay would layer audio under the focused screen
@@ -42,15 +45,27 @@ export function useWatchPlayer(opts: {
   // counting as a user pause.
   const userPausedRef = useRef(false);
   const hasPlayedRef = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: isFocusedRef/hasPlayedRef/userPausedRef are lifetime refs; only isPlaying triggers.
+  // False while a new source (episode or resolution switch) is still loading:
+  // the player reports "not playing" then, and that is not a user pause.
+  const sourceSettledRef = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: isFocusedRef/hasPlayedRef/userPausedRef/sourceSettledRef are lifetime refs; only isPlaying triggers.
   useEffect(() => {
     if (isPlaying) {
       userPausedRef.current = false;
       hasPlayedRef.current = true;
-    } else if (hasPlayedRef.current && isFocusedRef.current) {
+      sourceSettledRef.current = true;
+    } else if (hasPlayedRef.current && isFocusedRef.current && sourceSettledRef.current) {
       userPausedRef.current = true;
     }
   }, [isPlaying]);
+
+  // A pause belongs to the source it paused. Switching episodes must not
+  // carry it over — it would mute the readyToPlay retry for the new source.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: userPausedRef/sourceSettledRef are lifetime refs; videoSource is the trigger.
+  useEffect(() => {
+    userPausedRef.current = false;
+    sourceSettledRef.current = false;
+  }, [videoSource]);
 
   // Start playback automatically when the screen is entered or the source
   // changes unless the user opted out in Settings. Coming back from a deeper
@@ -69,9 +84,11 @@ export function useWatchPlayer(opts: {
   // Compensation retry: even with construction-time intent, re-assert autoplay
   // once the native player reports readiness — belt and suspenders for
   // prepare-race paths that drop the initial intent (see hook doc).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: userPausedRef/isFocusedRef are lifetime refs; status is the real trigger.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: userPausedRef/isFocusedRef/sourceSettledRef are lifetime refs; status is the real trigger.
   useEffect(() => {
-    if (status !== 'readyToPlay' || !autoplay || userPausedRef.current) return;
+    if (status !== 'readyToPlay') return;
+    sourceSettledRef.current = true;
+    if (!autoplay || userPausedRef.current) return;
     if (!isFocusedRef.current) return;
     try {
       player.play();
