@@ -24,6 +24,25 @@ describe('useActiveDownloadsStore', () => {
     expect(task?.progress).toBe(0.5);
   });
 
+  it('setProgress does not revive a paused or cancelled task', () => {
+    const store = useActiveDownloadsStore.getState();
+    store.start({ videoId: '1', title: 'T', thumbnail: '' });
+    store.start({ videoId: '2', title: 'T', thumbnail: '' });
+    store.setProgress('1', 0.1, 10, 100);
+    store.setProgress('2', 0.1, 10, 100);
+
+    // A progress event already in flight lands after the user's action.
+    store.setStatus('1', 'paused');
+    store.setProgress('1', 0.2, 20, 100);
+    store.setStatus('2', 'cancelled');
+    store.setProgress('2', 0.2, 20, 100);
+
+    const tasks = useActiveDownloadsStore.getState().tasks;
+    expect(tasks['1']?.status).toBe('paused');
+    expect(tasks['1']?.progress).toBe(0.2); // the bytes on disk are still reported
+    expect(tasks['2']?.status).toBe('cancelled');
+  });
+
   it('marks progress indeterminate (-1) when total size is unknown', () => {
     useActiveDownloadsStore.getState().start({ videoId: '1', title: 'T', thumbnail: '' });
     useActiveDownloadsStore.getState().setProgress('1', 0, 10, 0);
