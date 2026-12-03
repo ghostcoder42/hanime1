@@ -45,9 +45,13 @@ function logNetworkError(err: AppNetworkError): void {
  * Fetch a page as text with a desktop UA + timeout. Failures are classified
  * (timeout / Cloudflare block / offline / site-unreachable / …) into
  * `AppNetworkError`s the UI can render specific messages for, and recorded
- * in the in-app error log.
+ * in the in-app error log — unless `quiet` (background requests a user never
+ * asked for).
  */
-export async function fetchPage(pathOrUrl: string): Promise<string> {
+export async function fetchPage(
+  pathOrUrl: string,
+  opts: { quiet?: boolean } = {}
+): Promise<string> {
   const url = pathOrUrl.startsWith('http') ? pathOrUrl : buildUrl(pathOrUrl);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -68,14 +72,14 @@ export async function fetchPage(pathOrUrl: string): Promise<string> {
         url,
         detail: httpErrorDetail({ status: res.status, body }),
       });
-      logNetworkError(err);
+      if (!opts.quiet) logNetworkError(err);
       throw err;
     }
     return await res.text();
   } catch (err) {
     if (err instanceof AppNetworkError) throw err;
     const appErr = await classifyTransportError(err, url);
-    logNetworkError(appErr);
+    if (!opts.quiet) logNetworkError(appErr);
     throw appErr;
   } finally {
     clearTimeout(timeout);
@@ -248,8 +252,11 @@ export async function fetchVideoList(params: {
   return parseVideoList(html, params.page);
 }
 
-export async function fetchVideoDetail(id: string): Promise<VideoDetail> {
-  const html = await fetchPage(endpoints.watch(id));
+export async function fetchVideoDetail(
+  id: string,
+  opts: { quiet?: boolean } = {}
+): Promise<VideoDetail> {
+  const html = await fetchPage(endpoints.watch(id), opts);
   return parseVideoDetail(html, id);
 }
 

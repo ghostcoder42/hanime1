@@ -1,6 +1,9 @@
+import { appendErrorLog } from '@/lib/logs/error-log';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fetchPage, parseVideoDetail, parseVideoList } from './scraper';
+
+jest.mock('@/lib/logs/error-log', () => ({ appendErrorLog: jest.fn() }));
 
 function fixture(name: string): string {
   return readFileSync(resolve(__dirname, 'fixtures', name), 'utf8');
@@ -222,6 +225,7 @@ describe('fetchPage', () => {
   const realFetch = globalThis.fetch;
   afterEach(() => {
     globalThis.fetch = realFetch;
+    jest.clearAllMocks();
   });
 
   it('throws AppNetworkError with kind + status for non-2xx responses', async () => {
@@ -235,5 +239,30 @@ describe('fetchPage', () => {
       kind: 'notFound',
       status: 404,
     });
+  });
+
+  it('records a failure in the in-app error log', async () => {
+    globalThis.fetch = (async () => ({
+      ok: false,
+      status: 500,
+      text: async () => 'boom',
+    })) as unknown as typeof fetch;
+    await expect(fetchPage('/watch?v=1')).rejects.toThrow();
+    expect(appendErrorLog).toHaveBeenCalledTimes(1);
+    expect(appendErrorLog).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'serverError', status: 500 })
+    );
+  });
+
+  it('skips the error log for quiet (background) requests', async () => {
+    globalThis.fetch = (async () => ({
+      ok: false,
+      status: 403,
+      text: async () => '',
+    })) as unknown as typeof fetch;
+    await expect(fetchPage('/watch?v=1', { quiet: true })).rejects.toMatchObject({
+      kind: 'blocked',
+    });
+    expect(appendErrorLog).not.toHaveBeenCalled();
   });
 });
