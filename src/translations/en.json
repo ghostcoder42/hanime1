@@ -68,6 +68,9 @@
     "uploaded": "Uploaded",
     "views": "views"
   },
+  "series": {
+    "badge": "Series · {{count}} eps"
+  },
   "settings": {
     "title": "Settings",
     "appearance": "Appearance",

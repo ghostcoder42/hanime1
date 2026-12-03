@@ -1,5 +1,6 @@
 import { Icon } from '@/components/icon';
 import { StyledImage } from '@/components/native-styled';
+import { SeriesBadge } from '@/components/series-badge';
 import { retryDownload } from '@/lib/download/download-video';
 import { type CardOrientation, cardOrientation } from '@/lib/hanime1/images';
 import { buildUrl, endpoints } from '@/lib/hanime1/scraper';
@@ -157,6 +158,7 @@ function VideoTileBase({
               <Text className="text-[10px] font-medium text-white">{item.duration}</Text>
             </View>
           ) : null}
+          <SeriesBadge videoId={item.id} />
           {(isFavorite || isDownloaded || isActive) && (
             <View className="absolute left-1 top-1 flex-row gap-1">
               {isFavorite && (

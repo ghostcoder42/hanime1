@@ -68,6 +68,9 @@
     "uploaded": "投稿",
     "views": "回視聴"
   },
+  "series": {
+    "badge": "シリーズ · 全{{count}}話"
+  },
   "settings": {
     "title": "設定",
     "appearance": "外観",

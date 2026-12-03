@@ -1,6 +1,5 @@
 import { endVideoOpen, resetOpenGuard } from '@/lib/navigation/open-guard';
-import { useDownloadedStore } from '@/lib/stores';
-import { useFavoritesStore } from '@/lib/stores';
+import { useDownloadedStore, useFavoritesStore, useSeriesStore } from '@/lib/stores';
 import { useActiveDownloadsStore } from '@/lib/stores/active-downloads-store';
 import { cleanup, fireEvent, render } from '@testing-library/react-native';
 import { act } from 'react';
@@ -64,6 +63,7 @@ beforeEach(() => {
   useFavoritesStore.setState({ favorites: [] });
   useDownloadedStore.setState({ downloads: [], ids: new Set() });
   useActiveDownloadsStore.setState({ tasks: {} });
+  useSeriesStore.setState({ series: {}, byVideo: {}, checkedAt: {} });
   mockPush.mockClear();
   resetOpenGuard();
 });
@@ -122,12 +122,35 @@ describe('VideoTile — rendering', () => {
     expect(getByText('↓50%')).toBeTruthy();
   });
 
+  it('shows the episode number and series size once a watch page indexed the video', async () => {
+    useSeriesStore.getState().learn({
+      id: '1',
+      series: {
+        id: '10',
+        name: 'Series',
+        total: 12,
+        episodes: Array.from({ length: 12 }, (_, i) => ({
+          id: String(i + 1),
+          title: '',
+          thumbnail: '',
+          position: i + 1,
+        })),
+      },
+    });
+    const { getByTestId, getByText } = await render(<VideoTile item={item} />);
+
+    expect(getByTestId('series-badge')).toBeTruthy();
+    expect(getByText('EP 1')).toBeTruthy();
+    expect(getByText('Series · 12 eps')).toBeTruthy();
+  });
+
   it('shows no badges for a fresh item', async () => {
     const { queryByTestId } = await render(<VideoTile item={item} />);
 
     expect(queryByTestId('video-tile-fav')).toBeNull();
     expect(queryByTestId('video-tile-downloaded')).toBeNull();
     expect(queryByTestId('video-tile-downloading')).toBeNull();
+    expect(queryByTestId('series-badge')).toBeNull();
   });
 });
 

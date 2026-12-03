@@ -68,6 +68,9 @@
     "uploaded": "업로드",
     "views": "회 시청"
   },
+  "series": {
+    "badge": "시리즈 · {{count}}화"
+  },
   "settings": {
     "title": "설정",
     "appearance": "외관",
