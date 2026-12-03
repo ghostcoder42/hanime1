@@ -9,7 +9,7 @@ import { PrivacyShield } from '@/components/security/PrivacyShield';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import { MigrationOverlay } from '@/components/migration-overlay';
 import { useThemeConfig } from '@/lib/hooks';
-import { useDownloadedStore } from '@/lib/stores';
+import { useActiveDownloadsStore, useDownloadedStore } from '@/lib/stores';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -68,6 +68,11 @@ export default function RootLayout() {
   }, [resolvedMode]);
 
   useEffect(() => {
+    // Tasks persisted as in-flight died with the previous process — mark them
+    // retryable before the orphan cleanup in `hydrate` (it spares their partial
+    // files, the resume points). App start only: a live download must never be
+    // mistaken for an interrupted one.
+    useActiveDownloadsStore.getState().restoreInterrupted();
     void hydrate();
     SplashScreen.hideAsync().catch(() => {});
   }, [hydrate]);

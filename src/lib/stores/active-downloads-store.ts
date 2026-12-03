@@ -84,7 +84,9 @@ export const useActiveDownloadsStore = create<ActiveDownloadsState>()(
               ...s.tasks,
               [videoId]: {
                 ...t,
-                status: 'downloading',
+                // A progress event can land right after pause / cancel undid
+                // `downloading` — never let it revive the task.
+                status: t.status === 'preparing' ? 'downloading' : t.status,
                 progress: indeterminate ? -1 : Math.min(1, Math.max(0, ratio)),
                 totalBytesWritten: written,
                 totalBytesExpected: expected,

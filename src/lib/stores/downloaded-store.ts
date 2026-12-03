@@ -28,10 +28,9 @@ export const useDownloadedStore = create<DownloadedStore>((set, get) => ({
   loaded: false,
 
   hydrate: async () => {
-    // Tasks persisted as in-flight died with the previous process — mark
-    // them retryable first, so the orphan cleanup below spares their partial
-    // files (those are the resume points).
-    useActiveDownloadsStore.getState().restoreInterrupted();
+    // Marking tasks left by the previous process as interrupted is app-start
+    // work (RootLayout): this also runs whenever the library mounts, and a
+    // download may be live then.
     const activeIds = new Set(Object.keys(useActiveDownloadsStore.getState().tasks));
     await reconcileDownloads(activeIds);
     await backfillMissingSizes();
