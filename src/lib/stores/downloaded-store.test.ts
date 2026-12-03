@@ -15,6 +15,7 @@ import {
   reconcileDownloads,
 } from '@/lib/download';
 import type { DownloadMetadata } from '@/lib/download';
+import { useActiveDownloadsStore } from './active-downloads-store';
 import { useDownloadedStore } from './downloaded-store';
 
 const meta = (id: string): DownloadMetadata => ({
@@ -32,6 +33,7 @@ beforeEach(() => {
   (getAllDownloads as jest.Mock).mockReturnValue([]);
   (getDownloadByVideoId as jest.Mock).mockReturnValue(null);
   useDownloadedStore.setState({ downloads: [], ids: new Set(), loaded: false });
+  useActiveDownloadsStore.setState({ tasks: {} });
 });
 
 describe('useDownloadedStore', () => {
@@ -45,6 +47,15 @@ describe('useDownloadedStore', () => {
     expect(state.loaded).toBe(true);
     expect(state.downloads.map((d) => d.videoId)).toEqual(['2', '1']);
     expect(state.ids.has('1')).toBe(true);
+  });
+
+  it('hydrate leaves a live download alone (only app start marks interrupted tasks)', async () => {
+    useActiveDownloadsStore.getState().start({ videoId: '7', title: 'T', thumbnail: '' });
+    useActiveDownloadsStore.getState().setStatus('7', 'downloading');
+
+    await useDownloadedStore.getState().hydrate(); // the library's downloads tab mounts
+
+    expect(useActiveDownloadsStore.getState().tasks['7']?.status).toBe('downloading');
   });
 
   it('register prepends and de-dupes by videoId', () => {
