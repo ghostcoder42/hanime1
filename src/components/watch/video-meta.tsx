@@ -1,6 +1,7 @@
 /**
  * The watch screen's metadata section below the player: title, author/views/
- * date line, resolution chips, action buttons, description and tags.
+ * date line, resolution chips, action buttons, description and tags. Children
+ * render between the action buttons and the description (the episode rail).
  */
 import {
   DownloadButton,
@@ -12,6 +13,7 @@ import type { VideoDetail } from '@/lib/hanime1/types';
 import type { useVideoDownload } from '@/lib/hooks';
 import { useTranslate } from '@/lib/i18n/utils';
 import { Link } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 export function VideoMeta({
@@ -19,11 +21,13 @@ export function VideoMeta({
   resolution,
   onSelectResolution,
   downloadState,
+  children,
 }: {
   detail: VideoDetail;
   resolution: number | null;
   onSelectResolution: (resolution: number) => void;
   downloadState: ReturnType<typeof useVideoDownload>;
+  children?: ReactNode;
 }) {
   const t = useTranslate();
   const data = detail;
@@ -93,6 +97,8 @@ export function VideoMeta({
           <FollowAuthorButton name={data.author} id={data.authorId ?? data.author} />
         ) : null}
       </View>
+
+      {children}
 
       {data.description ? (
         <Text className="mt-4 text-sm leading-5 text-muted-foreground">{data.description}</Text>

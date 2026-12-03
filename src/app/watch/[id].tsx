@@ -2,10 +2,12 @@ import { useVideoDetail } from '@/api/video-queries';
 import { ScreenErrorBoundary } from '@/components/error-boundary';
 import { GesturePlayer } from '@/components/player/gesture-player';
 import { SafeAreaView } from '@/components/safe-area-view';
+import { EpisodeRail } from '@/components/watch/episode-rail';
 import { useWatchLayout } from '@/components/watch/use-watch-layout';
 import { VideoMeta } from '@/components/watch/video-meta';
 import { toOfflineDetail } from '@/lib/download/offline-detail';
 import {
+  useEpisodeSwitch,
   usePlaybackSettings,
   useVideoDownload,
   useVideoFullscreen,
@@ -122,6 +124,8 @@ export default function WatchScreen() {
     onExitFullscreen: () => setFullscreen(false),
   });
 
+  const { pendingId, switchTo } = useEpisodeSwitch(id);
+
   // The page scrolls as one and carries the player along (see
   // use-watch-layout). Fullscreen is a style change only, so the player
   // instance (and playback) survives.
@@ -168,7 +172,16 @@ export default function WatchScreen() {
             resolution={resolution}
             onSelectResolution={setSelectedResolution}
             downloadState={downloadState}
-          />
+          >
+            {data.series ? (
+              <EpisodeRail
+                series={data.series}
+                currentId={id}
+                pendingId={pendingId}
+                onSelect={switchTo}
+              />
+            ) : null}
+          </VideoMeta>
         </Animated.ScrollView>
       </SafeAreaView>
 
