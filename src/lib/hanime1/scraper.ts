@@ -16,21 +16,20 @@ import {
   httpErrorDetail,
 } from '@/lib/network/errors';
 import { buildSearchUrl, buildUrl, endpoints } from './endpoints';
+import {
+  decode,
+  firstMatch,
+  forEachMatch,
+  parseCard,
+  safeDecodeURIComponent,
+  stripTags,
+} from './html';
+import { parseSeries } from './series';
 import type { ListResult, VideoDetail, VideoListItem, VideoSource, VideoTag } from './types';
 
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const FETCH_TIMEOUT_MS = 15_000;
-
-/** Iterate all regex matches positionally (Hermes-safe; no `.groups`). */
-function forEachMatch(input: string, pattern: RegExp, cb: (m: RegExpExecArray) => void): void {
-  pattern.lastIndex = 0;
-  let m = pattern.exec(input);
-  while (m !== null) {
-    cb(m);
-    m = pattern.exec(input);
-  }
-}
 
 /** Record a failure in the error-log file (see Settings → Error log). */
 function logNetworkError(err: AppNetworkError): void {
@@ -81,88 +80,6 @@ export async function fetchPage(pathOrUrl: string): Promise<string> {
   } finally {
     clearTimeout(timeout);
   }
-}
-
-function decode(text: string): string {
-  try {
-    return decodeHTMLEntities(text);
-  } catch {
-    return text;
-  }
-}
-
-/** Decode the handful of HTML entities the site emits inside text fields. */
-export function decodeHTMLEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number.parseInt(dec, 10)));
-}
-
-function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, '');
-}
-
-/** decodeURIComponent that never throws (a stray `%` must not kill the parse). */
-function safeDecodeURIComponent(text: string): string {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
-  }
-}
-
-function firstMatch(html: string, pattern: RegExp): string | undefined {
-  const m = html.match(pattern);
-  return m?.[1] ? decode(m[1].trim()) : undefined;
-}
-
-/**
- * Parse a single video card from the inner HTML of its wrapping
- * `<a href="watch?v=ID">` anchor. The homepage (`/search?sort=…`) cards are
- * rich (`main-thumb`, `duration`, `stat-item`, `subtitle`), while genre/search
- * cards (`/search?genre=…`) are minimal (`<img>` + `home-rows-videos-title`),
- * so each field has a fallback. Returns null if the anchor has no `<img>`
- * (i.e. not actually a card — filters out stray text links).
- */
-function parseCard(id: string, inner: string): VideoListItem | null {
-  if (!/<img/i.test(inner)) return null;
-
-  const thumbnail =
-    firstMatch(inner, /class="main-thumb"\s+src="([^"]+)"/) ??
-    firstMatch(inner, /<img[^>]*src="([^"]+)"/i);
-
-  const title =
-    firstMatch(inner, /class="home-rows-videos-title">\s*([^<]+)</) ??
-    firstMatch(inner, /class="title">([^<]+)</);
-
-  const duration = firstMatch(inner, /class="duration">\s*([^<]+)</);
-  const author = firstMatch(inner, /class="subtitle">\s*<a[^>]*>([^<]+)</);
-  const uploadedRelative = firstMatch(inner, /class="subtitle-time">([^<]+)</);
-
-  // stat-items: [0] = like ratio (wraps a thumb_up icon), [1] = views text
-  const stats: string[] = [];
-  forEachMatch(inner, /<div class="stat-item">([\s\S]*?)<\/div>/g, (mm) => {
-    stats.push(stripTags(mm[1]).trim());
-  });
-  const likeRatio = stats[0]?.replace('thumb_up', '').trim();
-  const views = stats[1]?.trim();
-
-  return {
-    id,
-    title: title ?? '',
-    thumbnail: thumbnail ?? '',
-    duration,
-    views,
-    likeRatio,
-    author,
-    uploadedRelative,
-  };
 }
 
 /** Parse the "next page" / "last page" signals from a search/browse page. */
@@ -313,6 +230,7 @@ export function parseVideoDetail(html: string, id: string): VideoDetail {
     description: description ? decode(stripTags(description).trim()) : undefined,
     tags: parseTags(html),
     sources,
+    series: parseSeries(html),
   };
 }
 

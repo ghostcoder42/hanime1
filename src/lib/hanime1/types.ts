@@ -26,6 +26,26 @@ export type VideoListItem = {
   uploadedRelative?: string;
 };
 
+/** One episode of a series. */
+export type SeriesEpisode = VideoListItem & {
+  /** 1-based, counted from the series' first upload. */
+  position: number;
+};
+
+/**
+ * A site playlist ("清單") — how the site groups a series. Membership is only
+ * stated on watch pages; list pages (search / genre / user) carry no series
+ * data at all.
+ */
+export type VideoSeries = {
+  id: string;
+  name: string;
+  author?: string;
+  total: number;
+  /** First upload → latest. Episodes the page left unrendered carry only `id` + `position`. */
+  episodes: SeriesEpisode[];
+};
+
 export type VideoDetail = VideoListItem & {
   description?: string;
   genre?: string;
@@ -37,6 +57,8 @@ export type VideoDetail = VideoListItem & {
   sources: VideoSource[];
   /** high-res poster thumbnail */
   thumbnailHi?: string;
+  /** Set when the video belongs to a series playlist. */
+  series?: VideoSeries;
 };
 
 /** Sort options (site uses Chinese strings as query values). */
