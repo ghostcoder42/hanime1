@@ -8,7 +8,7 @@ export {
 export { useEpisodeSwitch } from './use-episode-switch';
 export { usePlaybackSettings } from './use-playback-settings';
 export { useSearchHistory } from './use-search-history';
-export { useVideoSeries } from './use-series';
+export { useSeriesProbe, useVideoSeries } from './use-series';
 export { useUpdateCheck, type UpdateCheckState } from './use-update-check';
 export { useVideoActions, type ActionableItem } from './use-video-actions';
 export { useVideoDownload } from './use-video-download';
