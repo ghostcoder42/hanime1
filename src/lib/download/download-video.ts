@@ -1,4 +1,4 @@
-import { fetchVideoDetail } from '@/lib/hanime1/scraper';
+import { fetchDetailIndexed } from '@/api/video-queries';
 import { useActiveDownloadsStore } from '@/lib/stores/active-downloads-store';
 import { useDownloadedStore } from '@/lib/stores/downloaded-store';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -290,7 +290,7 @@ export async function retryDownload(videoId: string): Promise<boolean> {
   let videoUrl = task.videoUrl;
   let resolution = task.resolution ?? 0;
   try {
-    const detail = await fetchVideoDetail(videoId);
+    const detail = await fetchDetailIndexed(videoId);
     const source = detail.sources.find((s) => s.resolution === 720) ?? detail.sources[0];
     if (source) {
       videoUrl = source.url;

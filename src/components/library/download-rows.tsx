@@ -4,6 +4,7 @@
  */
 import { Icon } from '@/components/icon';
 import { StyledImage } from '@/components/native-styled';
+import { SeriesBadge } from '@/components/series-badge';
 import type { DownloadMetadata } from '@/lib/download';
 import { cancelDownload, pauseDownload, retryDownload } from '@/lib/download/download-video';
 import { useTranslate } from '@/lib/i18n/utils';
@@ -21,6 +22,15 @@ function formatBytes(bytes: number): string {
 
 function formatDate(ts: number): string {
   return ts ? new Date(ts).toLocaleDateString() : '';
+}
+
+function Cover({ uri, videoId }: { uri: string; videoId: string }) {
+  return (
+    <View className="relative mr-3 h-16 w-28 overflow-hidden rounded bg-muted">
+      <StyledImage source={uri} className="h-full w-full" contentFit="cover" />
+      <SeriesBadge videoId={videoId} compact />
+    </View>
+  );
 }
 
 export function ActiveDownloadRow({ task }: { task: ActiveDownload }) {
@@ -66,11 +76,7 @@ export function ActiveDownloadRow({ task }: { task: ActiveDownload }) {
 
   return (
     <View className="flex-row items-center px-4 py-2" testID="active-download-row">
-      <StyledImage
-        source={task.thumbnail}
-        className="mr-3 h-16 w-28 rounded bg-muted"
-        contentFit="cover"
-      />
+      <Cover uri={task.thumbnail} videoId={task.videoId} />
       <View className="flex-1">
         <Text className="text-sm font-medium text-foreground" numberOfLines={2}>
           {task.title}
@@ -166,11 +172,7 @@ export function DownloadRow({
       onPress={() => router.push({ pathname: '/watch/[id]', params: { id: item.videoId } })}
       className="flex-row items-center px-4 py-2"
     >
-      <StyledImage
-        source={item.thumbnail}
-        className="mr-3 h-16 w-28 rounded bg-muted"
-        contentFit="cover"
-      />
+      <Cover uri={item.thumbnail} videoId={item.videoId} />
       <View className="flex-1">
         <Text className="text-sm font-medium text-foreground" numberOfLines={2}>
           {item.title}

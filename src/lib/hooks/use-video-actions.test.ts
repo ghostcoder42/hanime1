@@ -1,6 +1,7 @@
 import { useActiveDownloadsStore } from '@/lib/stores/active-downloads-store';
 import { useDownloadedStore } from '@/lib/stores/downloaded-store';
 import { useFavoritesStore } from '@/lib/stores/favorites-store';
+import { useSeriesStore } from '@/lib/stores/series-store';
 import { act, cleanup, renderHook } from '@testing-library/react-native';
 import { useVideoActions } from './use-video-actions';
 
@@ -40,6 +41,7 @@ beforeEach(() => {
   useFavoritesStore.setState({ favorites: [] });
   useDownloadedStore.setState({ downloads: [], ids: new Set(), loaded: true });
   useActiveDownloadsStore.setState({ tasks: {} });
+  useSeriesStore.setState({ series: {}, byVideo: {}, checkedAt: {} });
 });
 afterEach(cleanup);
 
@@ -116,11 +118,35 @@ describe('useVideoActions — toggleDownload', () => {
 
     // surfaced immediately
     expect(useActiveDownloadsStore.getState().tasks['1']).toBeDefined();
-    expect(mockFetchVideoDetail).toHaveBeenCalledWith('1');
+    expect(mockFetchVideoDetail).toHaveBeenCalledWith('1', {});
     expect(mockDownloadVideo).toHaveBeenCalledWith(
       expect.objectContaining({ videoId: '1', videoUrl: 'mid', resolution: 720 })
     );
     expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
+  });
+
+  it("indexes the video's series from the watch page it fetched anyway", async () => {
+    mockFetchVideoDetail.mockResolvedValue({
+      ...detail,
+      series: {
+        id: '10',
+        name: 'Series',
+        total: 2,
+        episodes: [
+          { id: '1', title: 'Ep 1', thumbnail: '', position: 1 },
+          { id: '2', title: 'Ep 2', thumbnail: '', position: 2 },
+        ],
+      },
+    });
+    mockDownloadVideo.mockResolvedValue({});
+    const { result } = await renderHook(() => useVideoActions(item));
+
+    await act(async () => {
+      await result.current.toggleDownload();
+    });
+
+    // the downloads list can then show the episode number without the watch screen
+    expect(useSeriesStore.getState().byVideo).toEqual({ 1: '10', 2: '10' });
   });
 
   it('marks the task failed (and surfaces a danger toast) when the detail fetch throws', async () => {

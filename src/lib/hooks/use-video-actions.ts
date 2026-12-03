@@ -1,5 +1,5 @@
+import { fetchDetailIndexed } from '@/api/video-queries';
 import { downloadVideo } from '@/lib/download/download-video';
-import { fetchVideoDetail } from '@/lib/hanime1/scraper';
 import { hapticSuccess } from '@/lib/haptics';
 import { useActiveDownloadsStore } from '@/lib/stores/active-downloads-store';
 import { useDownloadedStore } from '@/lib/stores/downloaded-store';
@@ -52,7 +52,7 @@ export function useVideoActions(item: ActionableItem) {
       author: item.author,
     });
     try {
-      const detail = await fetchVideoDetail(item.id);
+      const detail = await fetchDetailIndexed(item.id);
       const source = detail.sources.find((s) => s.resolution === 720) ?? detail.sources[0];
       if (!source) throw new Error('No downloadable source');
       await downloadVideo({
